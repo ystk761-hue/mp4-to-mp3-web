@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>MP4 → MP3 | Night-Blue</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  /* ---------- RESET & BASE ---------- */
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{
+    min-height:100vh;
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at center,#000 0,#001a33 100%);
+    font-family:'Segoe UI',Roboto,Arial,sans-serif;
+    color:#fff;
+    overflow:hidden;
+  }
+  /* ---------- CARD ---------- */
+  .card{
+    position:relative;
+    width:90%;max-width:420px;
+    background:rgba(0,20,40,.55);
+    border:1px solid rgba(0,220,255,.25);
+    border-radius:18px;
+    padding:45px 35px;
+    backdrop-filter:blur(12px);
+    box-shadow:0 0 25px rgba(0,200,255,.35),
+               inset 0 0 15px rgba(0,200,255,.15);
+    text-align:center;
+  }
+  h2{
+    font-size:1.8rem;
+    letter-spacing:1px;
+    margin-bottom:25px;
+    color:#00ddff;
+    text-shadow:0 0 8px rgba(0,221,255,.7);
+  }
+  /* ---------- INPUT FILE ---------- */
+  input[type=file]{
+    display:none;
+  }
+  .fileLabel{
+    display:inline-block;
+    padding:10px 22px;
+    background:transparent;
+    border:2px solid #00ddff;
+    border-radius:8px;
+    color:#00ddff;
+    cursor:pointer;
+    transition:all .25s;
+  }
+  .fileLabel:hover{
+    background:#00ddff;
+    color:#000;
+    box-shadow:0 0 15px #00ddff;
+  }
+  /* ---------- BUTTON ---------- */
+  button{
+    margin-top:22px;
+    background:linear-gradient(45deg,#00c6ff,#0072ff);
+    border:none;
+    color:#fff;
+    font-size:1.05rem;
+    font-weight:600;
+    padding:12px 0;
+    width:100%;
+    border-radius:8px;
+    cursor:pointer;
+    transition:transform .2s,box-shadow .2s;
+  }
+  button:disabled{
+    opacity:.45;
+    cursor:not-allowed;
+  }
+  button:not(:disabled):hover{
+    transform:translateY(-2px);
+    box-shadow:0 8px20px rgba(0,114,255,.45);
+  }
+  /* ---------- INFO ---------- */
+  #info{
+    margin-top:20px;
+    font-size:.9rem;
+    color:#88d8ff;
+    min-height:22px;
+  }
+  /* ---------- DOWNLOAD ---------- */
+  #download{
+    display:none;
+    margin-top:25px;
+  }
+  #download button{
+    background:linear-gradient(45deg,#00ffcc,#00ddff);
+    color:#000;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>MP4 ➜ MP3</h2>
+
+  <label for="fileInput" class="fileLabel">Pilih File Video</label>
+  <input type="file" id="fileInput" accept="video/*">
+
+  <button id="convertBtn" disabled>Konversi</button>
+
+  <div id="info">Tunggu file dipilih…</div>
+
+  <a id="download" href="#" download="hasil.mp3">
+    <button>Download MP3</button>
+  </a>
+</div>
+
+<script type="module">
+/* ---------- JavaScript (sama, tak berubah) ---------- */
+const fileInput  = document.getElementById('fileInput');
+const convertBtn = document.getElementById('convertBtn');
+const info       = document.getElementById('info');
+const downloadA  = document.getElementById('download');
+
+import { createFFmpeg, fetchFile } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.6/dist/umd/ffmpeg.js';
+const ffmpeg = createFFmpeg({ log: false });
+
+fileInput.addEventListener('change', () => {
+  convertBtn.disabled = !fileInput.files.length;
+  info.textContent = fileInput.files.length ? 'Siap dikonversi.' : 'Belum ada file.';
+  downloadA.style.display = 'none';
+});
+
+convertBtn.addEventListener('click', async () => {
+  const [file] = fileInput.files;
+  if (!file) return;
+  convertBtn.disabled = true;
+  info.textContent = 'Loading ffmpeg.wasm…';
+
+  if (!ffmpeg.isLoaded()) await ffmpeg.load();
+  info.textContent = 'Sedang mengkonversi…';
+
+  const inName  = 'input.mp4';
+  const outName = 'hasil.mp3';
+
+  ffmpeg.FS('writeFile', inName, await fetchFile(file));
+  await ffmpeg.run('-i', inName, '-vn', '-acodec', 'libmp3lame', '-ab', '192k', outName);
+
+  const data = ffmpeg.FS('readFile', outName);
+  const blob = new Blob([data.buffer], { type: 'audio/mpeg' });
+  const url  = URL.createObjectURL(blob);
+
+  downloadA.href = url;
+  downloadA.style.display = 'inline-block';
+  info.textContent = 'Selesai! Klik Download.';
+  convertBtn.disabled = false;
+});
+</script>
+</body>
+</html>
